@@ -149,13 +149,24 @@ async function startNextSession() {
   if (pending.length) { ep = pending.shift(); isCompletion = true; }
   else if (filler.length) { ep = filler[fillerIdx++ % filler.length]; isCompletion = false; }
   else return false;
-  const j = await openWithRetry(ep);
+  let j = await openWithRetry(ep);
   if (!j) { if (isCompletion) pending.unshift(ep); return false; }
   let ini = isCompletion ? Math.max(0, Number(j.inicioSeg) || 0) : 0;
   if (isCompletion && ini > 0) {
+    // Reset a partial episode to 0, close the reset session, then reopen clean at inicioSeg=0.
+    // This makes the completion session identical to a fresh watch for terminados/XP/maratonista.
     const rz = await call('POST', `/api/reproducao/${j.sessao}/sinal`, { segundos: 0, concluido: false });
-    if (rz.status === 200) { ini = 0; log(`RESET ${ep.obra}#${ep.numero} from ini=${j.inicioSeg} to 0 for full in-session watch`); }
-    else log(`RESET FAIL ${ep.obra}#${ep.numero} -> ${rz.status} ${rz.txt.slice(0, 80)}`);
+    await call('POST', `/api/reproducao/${j.sessao}/encerrar`, {});
+    if (rz.status === 200) {
+      const j2 = await openWithRetry(ep);
+      if (!j2) { if (isCompletion) pending.unshift(ep); return false; }
+      j = j2; ini = Math.max(0, Number(j2.inicioSeg) || 0);
+      log(`RESET ${ep.obra}#${ep.numero} -> progress 0, reopened ini=${ini}`);
+    } else {
+      log(`RESET FAIL ${ep.obra}#${ep.numero} -> ${rz.status} ${rz.txt.slice(0, 80)}`);
+      if (isCompletion) pending.unshift(ep);
+      return false;
+    }
   }
   const sess = { sess: j.sessao, ep, isCompletion, ini, openedAt: Date.now(), lastSignalAt: Date.now(), lastSeg: ini, finishing: false };
   active.push(sess);
