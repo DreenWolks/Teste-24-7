@@ -8,32 +8,18 @@ if (!raw) { console.error('KAWA_COOKIE missing'); process.exit(1); }
 const headersBase = { Cookie: raw, Accept: 'application/json' };
 const STATUS_FILE = path.join(dir, 'orchestrator_status.json');
 const LOG_FILE = path.join(dir, 'orchestrator.log');
-const COMMENT_COUNTER_FILE = path.join(dir, 'comment_counter.json');
-let nextCommentNo = 1;
-try {
-  if (fs.existsSync(COMMENT_COUNTER_FILE)) {
-    const c = JSON.parse(fs.readFileSync(COMMENT_COUNTER_FILE, 'utf8'));
-    if (Number.isInteger(c.next) && c.next > 0) nextCommentNo = c.next;
-  }
-} catch {}
-function saveCommentCounter() {
-  try { fs.writeFileSync(COMMENT_COUNTER_FILE, JSON.stringify({ next: nextCommentNo, updatedAt: new Date().toISOString() }, null, 1)); } catch {}
-}
 function fmtTempo(sec) {
   const b = Math.max(0, Math.floor(sec));
   const h = Math.floor(b / 3600), m = Math.floor((b % 3600) / 60), s = String(b % 60).padStart(2, '0');
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 }
 async function postEpComment(sess, whenLabel) {
-  const n = nextCommentNo;
   const marker = '@' + fmtTempo(sess.ep.dur);
-  const texto = `( Estou Aqui Novamente #${n} ) ${marker}`;
+  const texto = `( Estou Aqui Novamente #1 ) ${marker}`;
   let r = await call('POST', `/api/interacoes/episodios/${sess.ep.id}/comentarios`, { texto });
   if (r.status === 429) { await sleep(3000); r = await call('POST', `/api/interacoes/episodios/${sess.ep.id}/comentarios`, { texto }); }
   if (r.status === 200 || r.status === 201) {
-    nextCommentNo++;
-    saveCommentCounter();
-    log(`COMMENT #${n} ${sess.ep.obra}#${sess.ep.numero} (${whenLabel}) -> ${r.j?.id} | ${texto}`);
+    log(`COMMENT ${sess.ep.obra}#${sess.ep.numero} (${whenLabel}) -> ${r.j?.id} | ${texto}`);
     return true;
   }
   log(`COMMENT FAIL ${sess.ep.obra}#${sess.ep.numero} -> ${r.status} ${r.txt.slice(0, 100)}`);
