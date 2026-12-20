@@ -110,20 +110,26 @@ async function loadQueue() {
   const qs = []; const fs2 = [];
   for (const o of cat.j?.obras ?? []) {
     for (const a of o.arcos ?? []) for (const e of a.episodios ?? []) {
-      const item = { id: e.id, dur: e.duracaoSeg, prog: e.progresso ?? 0, obra: o.slug, numero: e.numero ?? 0, titulo: e.titulo ?? '' };
-      if (NEW_SLUGS.has(o.slug) && item.prog < 0.999) qs.push(item);
-      else if (item.prog >= 0.999) fs2.push(item);
+      const prog = Math.max(0, Math.min(1, Number(e.progresso) || 0));
+      const item = { id: e.id, dur: e.duracaoSeg, prog, obra: o.slug, numero: e.numero ?? 0, titulo: e.titulo ?? '' };
+      if (prog < 0.999) qs.push(item);
+      else fs2.push(item);
     }
   }
+  // Complete all unfinished episodes first; shortest remaining watch time first.
+  // Near-complete episodes finish in seconds, then partial episodes cross 70% (maratonista)
+  // and finish (completista/XP), then fresh episodes; filler rewatch only after the queue is empty.
   qs.sort((a, b) => {
-    if (a.obra === MAIN_SLUG && b.obra !== MAIN_SLUG) return -1;
-    if (b.obra === MAIN_SLUG && a.obra !== MAIN_SLUG) return 1;
+    const remA = (a.dur * (1 - a.prog)) / 2;
+    const remB = (b.dur * (1 - b.prog)) / 2;
+    if (Math.abs(remA - remB) > 1) return remA - remB;
     return a.dur - b.dur;
   });
   fs2.sort((a, b) => b.dur - a.dur);
   pending = qs;
   filler = fs2.slice(0, 40);
-  log(`queue loaded: pending=${pending.length} filler=${filler.length} first=${pending[0]?.obra}#${pending[0]?.numero}`);
+  const totalWall = Math.round(qs.reduce((s, e) => s + (e.dur * (1 - e.prog)) / 2, 0));
+  log(`queue loaded: pending=${pending.length} filler=${filler.length} totalPendingWallSec=${totalWall} first=${pending[0]?.obra}#${pending[0]?.numero} prog=${pending[0]?.prog}`);
 }
 async function openWithRetry(ep) {
   for (let attempt = 0; attempt < 12; attempt++) {
