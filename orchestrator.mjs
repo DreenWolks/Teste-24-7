@@ -116,20 +116,16 @@ async function loadQueue() {
       else fs2.push(item);
     }
   }
-  // Complete all unfinished episodes first; shortest remaining watch time first.
-  // Near-complete episodes finish in seconds, then partial episodes cross 70% (maratonista)
-  // and finish (completista/XP), then fresh episodes; filler rewatch only after the queue is empty.
-  qs.sort((a, b) => {
-    const remA = (a.dur * (1 - a.prog)) / 2;
-    const remB = (b.dur * (1 - b.prog)) / 2;
-    if (Math.abs(remA - remB) > 1) return remA - remB;
-    return a.dur - b.dur;
-  });
+  // Server only credits terminados/XP/maratonista when the session itself watches
+  // the required share of the episode. Partial progress from earlier jumps does not
+  // count, so partials are rewound to 0 on open and every pending episode is watched
+  // from start to end in-session. Shortest episodes first for the fastest completions.
+  qs.sort((a, b) => a.dur - b.dur);
   fs2.sort((a, b) => b.dur - a.dur);
   pending = qs;
   filler = fs2.slice(0, 40);
-  const totalWall = Math.round(qs.reduce((s, e) => s + (e.dur * (1 - e.prog)) / 2, 0));
-  log(`queue loaded: pending=${pending.length} filler=${filler.length} totalPendingWallSec=${totalWall} first=${pending[0]?.obra}#${pending[0]?.numero} prog=${pending[0]?.prog}`);
+  const totalWall = Math.round(qs.reduce((s, e) => s + e.dur / 2, 0));
+  log(`queue loaded: pending=${pending.length} filler=${filler.length} totalFullWatchWallSec=${totalWall} first=${pending[0]?.obra}#${pending[0]?.numero} dur=${pending[0]?.dur} prog=${pending[0]?.prog}`);
 }
 async function openWithRetry(ep) {
   for (let attempt = 0; attempt < 12; attempt++) {
@@ -155,7 +151,12 @@ async function startNextSession() {
   else return false;
   const j = await openWithRetry(ep);
   if (!j) { if (isCompletion) pending.unshift(ep); return false; }
-  const ini = isCompletion ? Math.max(0, Number(j.inicioSeg) || 0) : 0;
+  let ini = isCompletion ? Math.max(0, Number(j.inicioSeg) || 0) : 0;
+  if (isCompletion && ini > 0) {
+    const rz = await call('POST', `/api/reproducao/${j.sessao}/sinal`, { segundos: 0, concluido: false });
+    if (rz.status === 200) { ini = 0; log(`RESET ${ep.obra}#${ep.numero} from ini=${j.inicioSeg} to 0 for full in-session watch`); }
+    else log(`RESET FAIL ${ep.obra}#${ep.numero} -> ${rz.status} ${rz.txt.slice(0, 80)}`);
+  }
   const sess = { sess: j.sessao, ep, isCompletion, ini, openedAt: Date.now(), lastSignalAt: Date.now(), lastSeg: ini, finishing: false };
   active.push(sess);
   status.opened++;
