@@ -116,11 +116,13 @@ async function loadQueue() {
       else fs2.push(item);
     }
   }
-  // Server only credits terminados/XP/maratonista when the session itself watches
-  // the required share of the episode. Partial progress from earlier jumps does not
-  // count, so partials are rewound to 0 on open and every pending episode is watched
-  // from start to end in-session. Shortest episodes first for the fastest completions.
-  qs.sort((a, b) => a.dur - b.dur);
+  // Fresh episodes first (guaranteed to credit terminados/XP), shortest first; then partials
+  // which are rewound to 0 and full-watched in a clean reopened session.
+  qs.sort((a, b) => {
+    const fa = a.prog > 0.001 ? 1 : 0, fb = b.prog > 0.001 ? 1 : 0;
+    if (fa !== fb) return fa - fb;
+    return a.dur - b.dur;
+  });
   fs2.sort((a, b) => b.dur - a.dur);
   pending = qs;
   filler = fs2.slice(0, 40);
