@@ -107,11 +107,12 @@ async function ensureMainProfile() {
 }
 async function loadQueue() {
   const cat = await call('GET', '/api/catalogo');
-  const qs = []; const fs2 = [];
+  const qs = []; const fs2 = []; const byKey = new Map();
   for (const o of cat.j?.obras ?? []) {
     for (const a of o.arcos ?? []) for (const e of a.episodios ?? []) {
       const prog = Math.max(0, Math.min(1, Number(e.progresso) || 0));
       const item = { id: e.id, dur: e.duracaoSeg, prog, obra: o.slug, numero: e.numero ?? 0, titulo: e.titulo ?? '' };
+      byKey.set(`${o.slug}#${item.numero}`, item);
       if (prog < 0.999) qs.push(item);
       else fs2.push(item);
     }
@@ -126,7 +127,12 @@ async function loadQueue() {
   fs2.sort((a, b) => b.dur - a.dur);
   pending = qs;
   filler = fs2.slice(0, 40);
-  const totalWall = Math.round(qs.reduce((s, e) => s + e.dur / 2, 0));
+  // One controlled re-count test: a 100% episode from Dec 19 (forged progress, not in
+  // terminados). Reset to 0, reopen at 0 and full-watch it. If numeros.terminados rises,
+  // the remaining old 100% episodes can be cycled the same way for completista/revelacao.
+  const test = byKey.get('conquistei-a-academia-com-uma-faca-de-sashimi#6');
+  if (test) { pending.unshift({ ...test, recount: true }); log(`RECOUNT TEST queued: ${test.obra}#${test.numero} dur=${test.dur} was=${test.prog}`); }
+  const totalWall = Math.round(pending.reduce((s, e) => s + e.dur / 2, 0));
   log(`queue loaded: pending=${pending.length} filler=${filler.length} totalFullWatchWallSec=${totalWall} first=${pending[0]?.obra}#${pending[0]?.numero} dur=${pending[0]?.dur} prog=${pending[0]?.prog}`);
 }
 async function openWithRetry(ep) {
@@ -154,8 +160,8 @@ async function startNextSession() {
   let j = await openWithRetry(ep);
   if (!j) { if (isCompletion) pending.unshift(ep); return false; }
   let ini = isCompletion ? Math.max(0, Number(j.inicioSeg) || 0) : 0;
-  if (isCompletion && ini > 0) {
-    // Reset a partial episode to 0, close the reset session, then reopen clean at inicioSeg=0.
+  if (isCompletion && (ini > 0 || ep.recount)) {
+    // Reset a partial/recount episode to 0, close the reset session, then reopen clean at inicioSeg=0.
     // This makes the completion session identical to a fresh watch for terminados/XP/maratonista.
     const rz = await call('POST', `/api/reproducao/${j.sessao}/sinal`, { segundos: 0, concluido: false });
     await call('POST', `/api/reproducao/${j.sessao}/encerrar`, {});
@@ -163,7 +169,7 @@ async function startNextSession() {
       const j2 = await openWithRetry(ep);
       if (!j2) { if (isCompletion) pending.unshift(ep); return false; }
       j = j2; ini = Math.max(0, Number(j2.inicioSeg) || 0);
-      log(`RESET ${ep.obra}#${ep.numero} -> progress 0, reopened ini=${ini}`);
+      log(`RESET ${ep.obra}#${ep.numero}${ep.recount ? ' (recount)' : ''} -> progress 0, reopened ini=${ini}`);
     } else {
       log(`RESET FAIL ${ep.obra}#${ep.numero} -> ${rz.status} ${rz.txt.slice(0, 80)}`);
       if (isCompletion) pending.unshift(ep);
