@@ -1,0 +1,120 @@
+name: Kawa 24h Runner
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: kawa-24h-runner
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  slot1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env: &kawa_env
+      RUN_SECONDS: "17280"
+      KAWA_STATE_DIR: "${{ github.workspace }}/state"
+      KAWA_COOKIE: ${{ secrets.KAWA_COOKIE }}
+      KAWA_EMAIL: ${{ secrets.KAWA_EMAIL }}
+      KAWA_SENHA: ${{ secrets.KAWA_SENHA }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run orchestrator slot 1
+        run: node orchestrator.mjs
+      - name: Upload state slot 1
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: state-slot1
+          path: state
+          if-no-files-found: ignore
+
+  slot2:
+    needs: slot1
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env: *kawa_env
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run orchestrator slot 2
+        run: node orchestrator.mjs
+      - name: Upload state slot 2
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: state-slot2
+          path: state
+          if-no-files-found: ignore
+
+  slot3:
+    needs: slot2
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env: *kawa_env
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run orchestrator slot 3
+        run: node orchestrator.mjs
+      - name: Upload state slot 3
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: state-slot3
+          path: state
+          if-no-files-found: ignore
+
+  slot4:
+    needs: slot3
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env: *kawa_env
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run orchestrator slot 4
+        run: node orchestrator.mjs
+      - name: Upload state slot 4
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: state-slot4
+          path: state
+          if-no-files-found: ignore
+
+  slot5:
+    needs: slot4
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env: *kawa_env
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run orchestrator slot 5
+        run: node orchestrator.mjs
+      - name: Upload state slot 5
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: state-slot5
+          path: state
+          if-no-files-found: ignore
