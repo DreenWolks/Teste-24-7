@@ -8,7 +8,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   slot1:
@@ -27,6 +27,9 @@ jobs:
           node-version: '20'
       - name: Run orchestrator slot 1
         run: node orchestrator.mjs
+      - name: Persist counter
+        if: always()
+        run: bash .github/persist_counter.sh
       - name: Upload state slot 1
         if: always()
         uses: actions/upload-artifact@v4
@@ -48,6 +51,9 @@ jobs:
           node-version: '20'
       - name: Run orchestrator slot 2
         run: node orchestrator.mjs
+      - name: Persist counter
+        if: always()
+        run: bash .github/persist_counter.sh
       - name: Upload state slot 2
         if: always()
         uses: actions/upload-artifact@v4
@@ -69,6 +75,9 @@ jobs:
           node-version: '20'
       - name: Run orchestrator slot 3
         run: node orchestrator.mjs
+      - name: Persist counter
+        if: always()
+        run: bash .github/persist_counter.sh
       - name: Upload state slot 3
         if: always()
         uses: actions/upload-artifact@v4
@@ -90,6 +99,9 @@ jobs:
           node-version: '20'
       - name: Run orchestrator slot 4
         run: node orchestrator.mjs
+      - name: Persist counter
+        if: always()
+        run: bash .github/persist_counter.sh
       - name: Upload state slot 4
         if: always()
         uses: actions/upload-artifact@v4
@@ -111,6 +123,9 @@ jobs:
           node-version: '20'
       - name: Run orchestrator slot 5
         run: node orchestrator.mjs
+      - name: Persist counter
+        if: always()
+        run: bash .github/persist_counter.sh
       - name: Upload state slot 5
         if: always()
         uses: actions/upload-artifact@v4
