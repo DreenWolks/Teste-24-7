@@ -9,7 +9,9 @@ const headersBase = { Cookie: raw, Accept: 'application/json' };
 const STATUS_FILE = path.join(dir, 'orchestrator_status.json');
 const LOG_FILE = path.join(dir, 'orchestrator.log');
 const REPROCESS_DONE_FILE = path.join(dir, 'reprocess_done.json');
+const COMMENTED_FILE = path.join(dir, 'commented_episodes.json');
 let reprocessDone = new Set();
+let commentedEps = new Set();
 function loadReprocessDone() {
   try {
     const arr = JSON.parse(fs.readFileSync(REPROCESS_DONE_FILE, 'utf8'));
@@ -21,20 +23,65 @@ function markReprocessDone(id) {
   reprocessDone.add(id);
   try { fs.writeFileSync(REPROCESS_DONE_FILE, JSON.stringify([...reprocessDone], null, 1)); } catch {}
 }
+function loadCommented() {
+  try {
+    const arr = JSON.parse(fs.readFileSync(COMMENTED_FILE, 'utf8'));
+    commentedEps = new Set(Array.isArray(arr) ? arr : []);
+  } catch { commentedEps = new Set(); }
+  return commentedEps;
+}
+function saveCommented() {
+  try { fs.writeFileSync(COMMENTED_FILE, JSON.stringify([...commentedEps], null, 1)); } catch {}
+}
 function fmtTempo(sec) {
   const b = Math.max(0, Math.floor(sec));
   const h = Math.floor(b / 3600), m = Math.floor((b % 3600) / 60), s = String(b % 60).padStart(2, '0');
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 }
+const COMMENT_PREFIX = 'Estou Aqui Novamente';
+function isMyComment(c) {
+  if (!c) return false;
+  const autor = c.autor ?? {};
+  const perfilId = typeof autor === 'object' ? autor.perfilId : null;
+  const nome = typeof autor === 'object' ? autor.nome : (typeof autor === 'string' ? autor : (c.nome ?? null));
+  if (perfilId && perfilId === ME) return true;
+  if (nome === 'DreenWolks') return true;
+  return false;
+}
+async function hasCommentOnServer(epId) {
+  try {
+    const r = await call('GET', `/api/interacoes/episodios/${epId}`);
+    if (r.status !== 200) return false;
+    const list = r.j?.comentarios ?? [];
+    return list.some(c => isMyComment(c));
+  } catch { return false; }
+}
+// One comment per episode, ever. Skips if this episode was already commented in a
+// previous run/slot (state/commented_episodes.json) or already has a comment by this
+// account on the server. Text: `Estou Aqui Novamente #1 @m:ss` (no parentheses).
 async function postEpComment(sess, whenLabel) {
+  const epId = sess.ep.id;
+  if (commentedEps.has(epId)) {
+    log(`COMMENT SKIP ${sess.ep.obra}#${sess.ep.numero} (${whenLabel}) already commented (local)`);
+    return false;
+  }
+  if (await hasCommentOnServer(epId)) {
+    commentedEps.add(epId); saveCommented();
+    log(`COMMENT SKIP ${sess.ep.obra}#${sess.ep.numero} (${whenLabel}) already commented (server)`);
+    return false;
+  }
+  // reserve now so two concurrent sessions never comment the same episode
+  commentedEps.add(epId);
   const marker = '@' + fmtTempo(sess.ep.dur);
-  const texto = `( Estou Aqui Novamente #1 ) ${marker}`;
+  const texto = `${COMMENT_PREFIX} #1 ${marker}`;
   let r = await call('POST', `/api/interacoes/episodios/${sess.ep.id}/comentarios`, { texto });
   if (r.status === 429) { await sleep(3000); r = await call('POST', `/api/interacoes/episodios/${sess.ep.id}/comentarios`, { texto }); }
   if (r.status === 200 || r.status === 201) {
+    saveCommented();
     log(`COMMENT ${sess.ep.obra}#${sess.ep.numero} (${whenLabel}) -> ${r.j?.id} | ${texto}`);
     return true;
   }
+  commentedEps.delete(epId); // failed -> allow a retry later
   log(`COMMENT FAIL ${sess.ep.obra}#${sess.ep.numero} -> ${r.status} ${r.txt.slice(0, 100)}`);
   return false;
 }
@@ -256,7 +303,8 @@ async function handleDue(sess) {
 }
 let lastStatusLog = 0;
 async function main() {
-  log(`ORCHESTRATOR start run=${RUN_SECONDS}s`);
+  loadCommented();
+  log(`ORCHESTRATOR start run=${RUN_SECONDS}s commentedEps=${commentedEps.size}`);
   await ensureMainProfile();
   await loadQueue();
   let lastSnapshot = 0;

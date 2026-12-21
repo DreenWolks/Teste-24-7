@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -e
 files=()
-for f in state/comment_counter.json state/reprocess_done.json; do
+for f in state/comment_counter.json state/reprocess_done.json state/commented_episodes.json; do
   [ -f "$f" ] && files+=("$f")
 done
 if [ ${#files[@]} -eq 0 ]; then exit 0; fi
