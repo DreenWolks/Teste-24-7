@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 set -e
-if [ -f state/comment_counter.json ]; then
-  git config user.name "github-actions[bot]"
-  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-  git add state/comment_counter.json
-  if ! git diff --cached --quiet; then
-    git commit -m "chore: update comment counter [skip ci]"
-    git pull --rebase origin main || true
-    git push origin main || true
-  fi
+files=()
+for f in state/comment_counter.json state/reprocess_done.json; do
+  [ -f "$f" ] && files+=("$f")
+done
+if [ ${#files[@]} -eq 0 ]; then exit 0; fi
+git config user.name "github-actions[bot]"
+git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+git add "${files[@]}"
+if ! git diff --cached --quiet; then
+  git commit -m "chore: update runner state [skip ci]"
+  git push origin HEAD:main || true
 fi

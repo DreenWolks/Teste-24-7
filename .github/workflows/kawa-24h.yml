@@ -22,12 +22,14 @@ jobs:
       KAWA_SENHA: ${{ secrets.KAWA_SENHA }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
       - name: Run orchestrator slot 1
         run: node orchestrator.mjs
-      - name: Persist counter
+      - name: Persist runner state
         if: always()
         run: bash .github/persist_counter.sh
       - name: Upload state slot 1
@@ -46,12 +48,14 @@ jobs:
     env: *kawa_env
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
       - name: Run orchestrator slot 2
         run: node orchestrator.mjs
-      - name: Persist counter
+      - name: Persist runner state
         if: always()
         run: bash .github/persist_counter.sh
       - name: Upload state slot 2
@@ -70,12 +74,14 @@ jobs:
     env: *kawa_env
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
       - name: Run orchestrator slot 3
         run: node orchestrator.mjs
-      - name: Persist counter
+      - name: Persist runner state
         if: always()
         run: bash .github/persist_counter.sh
       - name: Upload state slot 3
@@ -94,12 +100,14 @@ jobs:
     env: *kawa_env
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
       - name: Run orchestrator slot 4
         run: node orchestrator.mjs
-      - name: Persist counter
+      - name: Persist runner state
         if: always()
         run: bash .github/persist_counter.sh
       - name: Upload state slot 4
@@ -118,12 +126,14 @@ jobs:
     env: *kawa_env
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
       - name: Run orchestrator slot 5
         run: node orchestrator.mjs
-      - name: Persist counter
+      - name: Persist runner state
         if: always()
         run: bash .github/persist_counter.sh
       - name: Upload state slot 5
@@ -131,5 +141,161 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: state-slot5
+          path: state
+          if-no-files-found: ignore
+
+  slot6:
+    needs: slot5
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env: *kawa_env
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run orchestrator slot 6
+        run: node orchestrator.mjs
+      - name: Persist runner state
+        if: always()
+        run: bash .github/persist_counter.sh
+      - name: Upload state slot 6
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: state-slot6
+          path: state
+          if-no-files-found: ignore
+
+  slot7:
+    needs: slot6
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env: *kawa_env
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run orchestrator slot 7
+        run: node orchestrator.mjs
+      - name: Persist runner state
+        if: always()
+        run: bash .github/persist_counter.sh
+      - name: Upload state slot 7
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: state-slot7
+          path: state
+          if-no-files-found: ignore
+
+  slot8:
+    needs: slot7
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env: *kawa_env
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run orchestrator slot 8
+        run: node orchestrator.mjs
+      - name: Persist runner state
+        if: always()
+        run: bash .github/persist_counter.sh
+      - name: Upload state slot 8
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: state-slot8
+          path: state
+          if-no-files-found: ignore
+
+  slot9:
+    needs: slot8
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env: *kawa_env
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run orchestrator slot 9
+        run: node orchestrator.mjs
+      - name: Persist runner state
+        if: always()
+        run: bash .github/persist_counter.sh
+      - name: Upload state slot 9
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: state-slot9
+          path: state
+          if-no-files-found: ignore
+
+  slot10:
+    needs: slot9
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env: *kawa_env
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run orchestrator slot 10
+        run: node orchestrator.mjs
+      - name: Persist runner state
+        if: always()
+        run: bash .github/persist_counter.sh
+      - name: Upload state slot 10
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: state-slot10
+          path: state
+          if-no-files-found: ignore
+
+  slot11:
+    needs: slot10
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env: *kawa_env
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run orchestrator slot 11
+        run: node orchestrator.mjs
+      - name: Persist runner state
+        if: always()
+        run: bash .github/persist_counter.sh
+      - name: Upload state slot 11
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: state-slot11
           path: state
           if-no-files-found: ignore

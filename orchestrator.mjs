@@ -8,6 +8,19 @@ if (!raw) { console.error('KAWA_COOKIE missing'); process.exit(1); }
 const headersBase = { Cookie: raw, Accept: 'application/json' };
 const STATUS_FILE = path.join(dir, 'orchestrator_status.json');
 const LOG_FILE = path.join(dir, 'orchestrator.log');
+const REPROCESS_DONE_FILE = path.join(dir, 'reprocess_done.json');
+let reprocessDone = new Set();
+function loadReprocessDone() {
+  try {
+    const arr = JSON.parse(fs.readFileSync(REPROCESS_DONE_FILE, 'utf8'));
+    reprocessDone = new Set(Array.isArray(arr) ? arr : []);
+  } catch { reprocessDone = new Set(); }
+  return reprocessDone;
+}
+function markReprocessDone(id) {
+  reprocessDone.add(id);
+  try { fs.writeFileSync(REPROCESS_DONE_FILE, JSON.stringify([...reprocessDone], null, 1)); } catch {}
+}
 function fmtTempo(sec) {
   const b = Math.max(0, Math.floor(sec));
   const h = Math.floor(b / 3600), m = Math.floor((b % 3600) / 60), s = String(b % 60).padStart(2, '0');
@@ -107,33 +120,30 @@ async function ensureMainProfile() {
 }
 async function loadQueue() {
   const cat = await call('GET', '/api/catalogo');
-  const qs = []; const fs2 = []; const byKey = new Map();
+  const done = loadReprocessDone();
+  const qs = []; const fs2 = []; let skipped = 0;
   for (const o of cat.j?.obras ?? []) {
     for (const a of o.arcos ?? []) for (const e of a.episodios ?? []) {
       const prog = Math.max(0, Math.min(1, Number(e.progresso) || 0));
       const item = { id: e.id, dur: e.duracaoSeg, prog, obra: o.slug, numero: e.numero ?? 0, titulo: e.titulo ?? '' };
-      byKey.set(`${o.slug}#${item.numero}`, item);
-      if (prog < 0.999) qs.push(item);
-      else fs2.push(item);
+      if (prog >= 0.999) fs2.push(item);
+      if (done.has(item.id)) { skipped++; continue; }
+      qs.push({ ...item, recount: prog > 0.001 });
     }
   }
-  // Fresh episodes first (guaranteed to credit terminados/XP), shortest first; then partials
-  // which are rewound to 0 and full-watched in a clean reopened session.
+  // Reprocess the ENTIRE catalog once. Old 100% episodes (the ~320 that never
+  // credited maratonista/completista/XP) go first, shortest first; then remaining
+  // partial/fresh episodes. State/reprocess_done.json prevents repeats across slots.
   qs.sort((a, b) => {
-    const fa = a.prog > 0.001 ? 1 : 0, fb = b.prog > 0.001 ? 1 : 0;
-    if (fa !== fb) return fa - fb;
+    const ca = a.prog >= 0.999 ? 0 : 1, cb = b.prog >= 0.999 ? 0 : 1;
+    if (ca !== cb) return ca - cb;
     return a.dur - b.dur;
   });
   fs2.sort((a, b) => b.dur - a.dur);
   pending = qs;
   filler = fs2.slice(0, 40);
-  // One controlled re-count test: a 100% episode from Dec 19 (forged progress, not in
-  // terminados). Reset to 0, reopen at 0 and full-watch it. If numeros.terminados rises,
-  // the remaining old 100% episodes can be cycled the same way for completista/revelacao.
-  const test = byKey.get('conquistei-a-academia-com-uma-faca-de-sashimi#6');
-  if (test) { pending.unshift({ ...test, recount: true }); log(`RECOUNT TEST queued: ${test.obra}#${test.numero} dur=${test.dur} was=${test.prog}`); }
-  const totalWall = Math.round(pending.reduce((s, e) => s + e.dur / 2, 0));
-  log(`queue loaded: pending=${pending.length} filler=${filler.length} totalFullWatchWallSec=${totalWall} first=${pending[0]?.obra}#${pending[0]?.numero} dur=${pending[0]?.dur} prog=${pending[0]?.prog}`);
+  const totalWall = Math.round(qs.reduce((s, e) => s + e.dur / 2, 0) / 4);
+  log(`queue loaded: ALL remaining=${pending.length} skippedDone=${skipped} totalWall4s=${totalWall}s (~${(totalWall / 3600).toFixed(1)}h) first=${pending[0]?.obra}#${pending[0]?.numero} dur=${pending[0]?.dur} prog=${pending[0]?.prog}`);
 }
 async function openWithRetry(ep) {
   for (let attempt = 0; attempt < 12; attempt++) {
@@ -206,6 +216,7 @@ async function handleDue(sess) {
       if (sg.status === 200) {
         completed.push({ id: sess.ep.id, obra: sess.ep.obra, numero: sess.ep.numero, dur, wallSec: Math.round(elapsed), at: new Date().toISOString() });
         status.completions++;
+        markReprocessDone(sess.ep.id);
       } else {
         pending.unshift(sess.ep);
       }
