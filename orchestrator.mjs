@@ -86,6 +86,7 @@ async function postEpComment(sess, whenLabel) {
   return false;
 }
 const RUN_SECONDS = Number(process.env.RUN_SECONDS || 8 * 3600);
+const MAX_SESSIONS = Number(process.env.MAX_SESSIONS || 3);
 const START = Date.now();
 const END_AT = START + RUN_SECONDS * 1000;
 const ME = '1a3e53cc-9595-40a8-b1ad-9a234981536e';
@@ -189,8 +190,8 @@ async function loadQueue() {
   fs2.sort((a, b) => b.dur - a.dur);
   pending = qs;
   filler = fs2.slice(0, 40);
-  const totalWall = Math.round(qs.reduce((s, e) => s + e.dur / 2, 0) / 4);
-  log(`queue loaded: ALL remaining=${pending.length} skippedDone=${skipped} totalWall4s=${totalWall}s (~${(totalWall / 3600).toFixed(1)}h) first=${pending[0]?.obra}#${pending[0]?.numero} dur=${pending[0]?.dur} prog=${pending[0]?.prog}`);
+  const totalWall = Math.round(qs.reduce((s, e) => s + e.dur / 2, 0) / MAX_SESSIONS);
+  log(`queue loaded: ALL remaining=${pending.length} skippedDone=${skipped} maxSessions=${MAX_SESSIONS} totalWall=${totalWall}s (~${(totalWall / 3600).toFixed(1)}h) first=${pending[0]?.obra}#${pending[0]?.numero} dur=${pending[0]?.dur} prog=${pending[0]?.prog}`);
 }
 async function openWithRetry(ep) {
   for (let attempt = 0; attempt < 12; attempt++) {
@@ -236,7 +237,7 @@ async function startNextSession() {
   const sess = { sess: j.sessao, ep, isCompletion, ini, openedAt: Date.now(), lastSignalAt: Date.now(), lastSeg: ini, finishing: false };
   active.push(sess);
   status.opened++;
-  log(`OPEN ${isCompletion ? 'work' : 'filler'} ${ep.obra}#${ep.numero} ${ep.id.slice(0, 8)} dur=${ep.dur} ini=${ini} session=${j.sessao.slice(0, 8)} slot=${active.length}/4`);
+  log(`OPEN ${isCompletion ? 'work' : 'filler'} ${ep.obra}#${ep.numero} ${ep.id.slice(0, 8)} dur=${ep.dur} ini=${ini} session=${j.sessao.slice(0, 8)} slot=${active.length}/${MAX_SESSIONS}`);
   return true;
 }
 async function handleDue(sess) {
@@ -309,7 +310,7 @@ async function main() {
   await loadQueue();
   let lastSnapshot = 0;
   while (Date.now() < END_AT) {
-    while (active.length < 4) {
+    while (active.length < MAX_SESSIONS) {
       const ok = await startNextSession();
       if (!ok) break;
     }
