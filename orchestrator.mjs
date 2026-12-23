@@ -86,7 +86,7 @@ async function postEpComment(sess, whenLabel) {
   return false;
 }
 const RUN_SECONDS = Number(process.env.RUN_SECONDS || 8 * 3600);
-const MAX_SESSIONS = Number(process.env.MAX_SESSIONS || 3);
+const MAX_SESSIONS = Number(process.env.MAX_SESSIONS || 1);
 const START = Date.now();
 const END_AT = START + RUN_SECONDS * 1000;
 const ME = '1a3e53cc-9595-40a8-b1ad-9a234981536e';

@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 350
     env: &kawa_env
       RUN_SECONDS: "17280"
-      MAX_SESSIONS: "3"
+      MAX_SESSIONS: "1"
       KAWA_STATE_DIR: "${{ github.workspace }}/state"
       KAWA_COOKIE: ${{ secrets.KAWA_COOKIE }}
       KAWA_EMAIL: ${{ secrets.KAWA_EMAIL }}
