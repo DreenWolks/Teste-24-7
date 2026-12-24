@@ -43,10 +43,7 @@ function isMyComment(c) {
   if (!c) return false;
   const autor = c.autor ?? {};
   const perfilId = typeof autor === 'object' ? autor.perfilId : null;
-  const nome = typeof autor === 'object' ? autor.nome : (typeof autor === 'string' ? autor : (c.nome ?? null));
-  if (perfilId && perfilId === ME) return true;
-  if (nome === 'DreenWolks') return true;
-  return false;
+  return !!(perfilId && perfilId === ME);
 }
 async function hasCommentOnServer(epId) {
   try {
@@ -170,7 +167,7 @@ async function ensureMainProfile() {
     log(`profile select/unlock -> ${sw.status}${body.pin ? ' with PIN' : ''}${sw.status === 423 ? ' ' + sw.txt.slice(0, 80) : ''}`);
     if (sw.status === 200) eu = await call('GET', '/api/contas/eu');
   }
-  log('account:', eu.j?.nome, 'perfilAtual', eu.j?.perfilAtual?.slice(0, 8), 'plano', eu.j?.assinatura?.plano?.id, 'telas', eu.j?.assinatura?.plano?.telas);
+  log('account profile:', eu.j?.perfilAtual?.slice(0, 8), 'plano', eu.j?.assinatura?.plano?.id, 'telas', eu.j?.assinatura?.plano?.telas);
 }
 async function loadQueue() {
   const cat = await call('GET', '/api/catalogo');
