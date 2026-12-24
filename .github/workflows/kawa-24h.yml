@@ -21,6 +21,7 @@ jobs:
       KAWA_COOKIE: ${{ secrets.KAWA_COOKIE }}
       KAWA_EMAIL: ${{ secrets.KAWA_EMAIL }}
       KAWA_SENHA: ${{ secrets.KAWA_SENHA }}
+      KAWA_PIN: ${{ secrets.KAWA_PIN }}
     steps:
       - uses: actions/checkout@v4
         with:

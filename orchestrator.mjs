@@ -87,6 +87,7 @@ async function postEpComment(sess, whenLabel) {
 }
 const RUN_SECONDS = Number(process.env.RUN_SECONDS || 8 * 3600);
 const MAX_SESSIONS = Number(process.env.MAX_SESSIONS || 4);
+const PROFILE_PIN = (process.env.KAWA_PIN || '').trim();
 const START = Date.now();
 const END_AT = START + RUN_SECONDS * 1000;
 const ME = '1a3e53cc-9595-40a8-b1ad-9a234981536e';
@@ -160,9 +161,14 @@ async function loginFallback() {
 async function ensureMainProfile() {
   let eu = await call('GET', '/api/contas/eu');
   if (eu.status === 401) { if (await loginFallback()) eu = await call('GET', '/api/contas/eu'); }
-  if (eu.j?.perfilAtual !== ME) {
-    const sw = await call('POST', '/api/contas/perfil', { id: ME });
-    log('switched profile to main ->', sw.status);
+  const main = (eu.j?.perfis ?? []).find(p => p.id === ME);
+  const locked = !!main?.trancado;
+  if (eu.j?.perfilAtual !== ME || locked) {
+    const body = { id: ME };
+    if (locked || main?.temPin) body.pin = PROFILE_PIN;
+    const sw = await call('POST', '/api/contas/perfil', body);
+    log(`profile select/unlock -> ${sw.status}${body.pin ? ' with PIN' : ''}${sw.status === 423 ? ' ' + sw.txt.slice(0, 80) : ''}`);
+    if (sw.status === 200) eu = await call('GET', '/api/contas/eu');
   }
   log('account:', eu.j?.nome, 'perfilAtual', eu.j?.perfilAtual?.slice(0, 8), 'plano', eu.j?.assinatura?.plano?.id, 'telas', eu.j?.assinatura?.plano?.telas);
 }
