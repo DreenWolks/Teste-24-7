@@ -43,15 +43,23 @@ function isMyComment(c) {
   if (!c) return false;
   const autor = c.autor ?? {};
   const perfilId = typeof autor === 'object' ? autor.perfilId : null;
-  return !!(perfilId && perfilId === ME);
+  if (perfilId && perfilId === ME) return true;
+  for (const r of c.respostas ?? []) if (isMyComment(r)) return true;
+  return false;
 }
 async function hasCommentOnServer(epId) {
   try {
     const r = await call('GET', `/api/interacoes/episodios/${epId}`);
-    if (r.status !== 200) return false;
+    if (r.status !== 200) {
+      log(`COMMENT CHECK ${epId.slice(0, 8)} -> ${r.status}; skipping comment to avoid duplicate`);
+      return true;
+    }
     const list = r.j?.comentarios ?? [];
     return list.some(c => isMyComment(c));
-  } catch { return false; }
+  } catch {
+    log(`COMMENT CHECK ${epId.slice(0, 8)} -> net error; skipping comment to avoid duplicate`);
+    return true;
+  }
 }
 // One comment per episode, ever. Skips if this episode was already commented in a
 // previous run/slot (state/commented_episodes.json) or already has a comment by this
